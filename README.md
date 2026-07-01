@@ -277,8 +277,8 @@ smart-farming-advisor/
 ### 1 · Clone and set up the environment
 
 ```bash
-git clone https://github.com/your-username/smart-farming-advisor.git
-cd smart-farming-advisor
+git clone https://github.com/Pranith-g/Smart-Farming-Advisor.git
+cd Smart-Farming-Advisor
 
 # Create and activate a virtual environment
 python -m venv venv
@@ -355,7 +355,7 @@ Covers: SecurityAgent boundary checks, prompt injection detection, CoordinatorAg
 ### Mock Scenario Evaluator
 
 ```bash
-python sample_test_cases.py
+python tests/test_integration.py
 ```
 
 Runs three pre-configured mock scenarios (Heavy Rainfall Conflict, Drought, Ideal Conditions) using mocked MCP servers and LLM responses to validate the full multi-agent coordination pipeline without consuming API quota.
