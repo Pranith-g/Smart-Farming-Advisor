@@ -1,0 +1,58 @@
+# Secrets — never commit
+.env
+*.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# ADK local state
+.adk/
+
+# Database files (runtime-generated; farming.db is seeded and committed intentionally)
+# Add any auto-generated *.db files here if needed
+# farming.db is excluded from this rule — it is a seeded project asset
+
+# Test & lint caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Terraform state (may contain secrets)
+.terraform/
+terraform.tfstate
+terraform.tfstate.backup
+*.tfvars
+
+# Logs & runtime artifacts
+logs/
+*.log
+
+# Scratch & development workspace
+scratch/
+
+# Trained ML model binaries (generated at runtime)
+src/ml/models/*.pkl
+src/ml/models/*.h5
+src/ml/models/*.joblib
+src/ml/models/*.pt
+src/ml/models/*.pth
+
+# Streamlit cache
+.streamlit/secrets.toml
