@@ -72,8 +72,10 @@ def parse_crop_doctor_report(report_text: str, language: str):
     
     for k, patterns in keys.items():
         for line in lines:
+            # Clean leading markdown bullets, asterisks, dashes, numbers, and spaces
+            cleaned_line = re.sub(r"^\s*[\*\-\d\.\s]*", "", line).strip()
             for pattern in patterns:
-                m = re.match(pattern, line, re.IGNORECASE)
+                m = re.match(pattern, cleaned_line, re.IGNORECASE)
                 if m:
                     parsed[k] = m.group(1).strip()
                     # Strip bold markers
@@ -1044,16 +1046,20 @@ def draw_svg_gauge(score: int, title: str = ""):
     return svg
 
 # Custom treatment timeline horizontal stepper
-def render_treatment_timeline(severity_str: str, is_healthy: bool):
-    stages = ["Healthy", "Early Symptoms", "Moderate", "Severe"]
+def render_treatment_timeline(severity_str: str, is_healthy: bool, lang_code: str = "en"):
+    stages = (
+        ["Healthy", "Early Symptoms", "Moderate", "Severe"]
+        if lang_code == "en"
+        else ["ಆರೋಗ್ಯಕರ", "ಆರಂಭಿಕ ಲಕ್ಷಣಗಳು", "ಮಧ್ಯಮ", "ತೀವ್ರ"]
+    )
     active_idx = 0
     if not is_healthy:
         sev = severity_str.lower()
-        if "early" in sev or "mild" in sev:
+        if "early" in sev or "mild" in sev or "ಆರಂಭಿಕ" in sev:
             active_idx = 1
-        elif "moderate" in sev or "medium" in sev:
+        elif "moderate" in sev or "medium" in sev or "ಮಧ್ಯಮ" in sev:
             active_idx = 2
-        elif "severe" in sev or "high" in sev or "critical" in sev:
+        elif "severe" in sev or "high" in sev or "critical" in sev or "ತೀವ್ರ" in sev:
             active_idx = 3
             
     svg_content = ""
@@ -1082,7 +1088,8 @@ def render_treatment_timeline(severity_str: str, is_healthy: bool):
         # Label below
         svg_content += f'<text x="{x}" y="62" font-family="Outfit, sans-serif" font-size="10" font-weight="{font_weight}" fill="{text_color}" text-anchor="middle">{stage}</text>'
 
-    st.markdown(f'<div class="card" style="padding: 20px;"><h4 style="margin-top:0; color:#06B6D4;">📈 Crop Health Stepper Timeline</h4><div style="text-align: center; margin-top: 10px;"><svg width="100%" height="80" viewBox="0 0 400 80" style="max-width: 500px; margin: 0 auto; display: block;">{svg_content}</svg></div></div>', unsafe_allow_html=True)
+    timeline_title = "📈 Crop Health Stepper Timeline" if lang_code == "en" else "📈 ಬೆಳೆ ಆರೋಗ್ಯ ಹಂತಗಳ ಟೈಮ್‌ಲೈನ್"
+    st.markdown(f'<div class="card" style="padding: 20px;"><h4 style="margin-top:0; color:#06B6D4;">{timeline_title}</h4><div style="text-align: center; margin-top: 10px;"><svg width="100%" height="80" viewBox="0 0 400 80" style="max-width: 500px; margin: 0 auto; display: block;">{svg_content}</svg></div></div>', unsafe_allow_html=True)
 
 # Loading experience
 def run_loading_experience(lang_code):
@@ -1804,54 +1811,27 @@ elif st.session_state["nav_page"] == "🔬 Smart Crop Doctor":
                 st.session_state["last_analysis_timestamp"] = time.strftime('%Y-%m-%d %H:%M:%S')
                 
                 # Setup agent call
-                if offline_mode:
-                    time.sleep(1.0)
-                    if suspected_condition == "Healthy":
-                        report_output = f"""
-                        Crop Name: {selected_crop}
-                        Image Quality: Excellent
-                        Visible Symptoms: Normal green surface, no spots.
-                        Possible Disease: Healthy Leaf
-                        Confidence Level: 98%
-                        Severity: N/A
-                        Causes: Good farming practices.
-                        Immediate Actions: Maintain regular schedule.
-                        Treatment Suggestions: N/A
-                        Prevention Methods: Regular monitoring.
-                        """
-                    else:
-                        report_output = f"""
-                        Crop Name: {selected_crop}
-                        Image Quality: Excellent
-                        Visible Symptoms: Concentric spots, yellow margin halos.
-                        Possible Disease: {suspected_condition}
-                        Confidence Level: 87%
-                        Severity: Moderate
-                        Causes: Alternaria fungal pathogen spread due to humidity.
-                        Immediate Actions: Prune infected lower leaves immediately.
-                        Treatment Suggestions: Spray copper-based fungicides.
-                        Prevention Methods: Rotate crops and avoid overhead watering.
-                        """
-                else:
-                    try:
-                        from agents.crop_doctor_agent import CropDoctorSpecialistAgent
-                        from agents.mcp_client import get_mcp_manager
-                        
-                        img_bytes = uploaded_file.getvalue()
-                        coords = geocode_location(st.session_state["location_input"])
-                        lat = coords[0] if coords else 12.9716
-                        lon = coords[1] if coords else 77.5946
-                        
-                        doctor = CropDoctorSpecialistAgent(api_key=gemini_api_key, model_name="gemini-2.5-flash")
-                        report_output = doctor.diagnose_crop_disease(
-                            crop_name=selected_crop,
+                try:
+                    from agents.crop_doctor_agent import CropDoctorSpecialistAgent
+                    from agents.mcp_client import get_mcp_manager
+                    
+                    img_bytes = uploaded_file.getvalue()
+                    coords = geocode_location(st.session_state["location_input"])
+                    lat = coords[0] if coords else 12.9716
+                    lon = coords[1] if coords else 77.5946
+                    
+                    doctor = CropDoctorSpecialistAgent(api_key=gemini_api_key, model_name="gemini-2.5-flash")
+                    report_output = asyncio.run(
+                        doctor.diagnose_disease(
                             image_bytes=img_bytes,
-                            ph=st.session_state["ph_input"],
-                            latitude=lat,
-                            longitude=lon
+                            language=lang_code,
+                            crop=selected_crop,
+                            disease=suspected_condition if offline_mode else "Healthy",
+                            selected_model="gemini-2.5-flash"
                         )
-                    except Exception as e:
-                        report_output = f"Error running Crop Doctor Specialist: {str(e)}"
+                    )
+                except Exception as e:
+                    report_output = f"Error running Crop Doctor Specialist: {str(e)}"
                 
                 st.session_state["last_doctor_report"] = report_output
                 st.rerun()
@@ -1859,39 +1839,50 @@ elif st.session_state["nav_page"] == "🔬 Smart Crop Doctor":
         if st.session_state.get("last_doctor_report"):
             report_text = st.session_state["last_doctor_report"]
             parsed_report = parse_crop_doctor_report(report_text, lang_code)
-            is_healthy = "healthy" in parsed_report["disease"].lower()
+            is_healthy = any(h in parsed_report["disease"].lower() for h in ["healthy", "ಆರೋಗ್ಯ", "ಸ್ವಸ್ಥ"])
             
             # 1. Health Status Banner
             if is_healthy:
-                st.markdown("""
+                header_text = "HEALTHY SPECIMEN" if lang_code == "en" else "ಆರೋಗ್ಯಕರ ಸಸ್ಯ"
+                body_text = "No visual pathogens or stress signs identified. Continue normal irrigation." if lang_code == "en" else "ಯಾವುದೇ ದೃಶ್ಯ ರೋಗಕಾರಕಗಳು ಅಥವಾ ಒತ್ತಡದ ಲಕ್ಷಣಗಳು ಕಂಡುಬಂದಿಲ್ಲ. ಸಾಮಾನ್ಯ ನೀರಾವರಿಯನ್ನು ಮುಂದುವರಿಸಿ."
+                st.markdown(f"""
                 <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(16, 185, 129, 0.02) 100%); border: 1px solid #10B981; border-radius: 16px; padding: 25px; text-align: center; margin-bottom: 1.25rem;">
                     <div style="font-size: 2.5rem; color:#10B981; margin-bottom: 0.5rem; text-align: center;">🌱</div>
-                    <h3 style="color: #10B981; margin: 0; font-size: 1.4rem; font-weight: 800; text-transform: uppercase; text-align: center !important;">HEALTHY SPECIMEN</h3>
-                    <p style="color: #A7F3D0; margin: 0.5rem 0 0 0; font-size: 0.95rem; text-align: center;">No visual pathogens or stress signs identified. Continue normal irrigation.</p>
+                    <h3 style="color: #10B981; margin: 0; font-size: 1.4rem; font-weight: 800; text-transform: uppercase; text-align: center !important;">{header_text}</h3>
+                    <p style="color: #A7F3D0; margin: 0.5rem 0 0 0; font-size: 0.95rem; text-align: center;">{body_text}</p>
                 </div>
                 """, unsafe_allow_html=True)
             else:
+                header_text = "PATHOGEN DETECTED" if lang_code == "en" else "ರೋಗಕಾರಕ ಪತ್ತೆಯಾಗಿದೆ"
+                diag_label = "Diagnosis" if lang_code == "en" else "ರೋಗನಿರ್ಣಯ"
                 st.markdown(f"""
                 <div style="background: linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(239, 68, 68, 0.02) 100%); border: 1px solid #EF4444; border-radius: 16px; padding: 25px; text-align: center; margin-bottom: 1.25rem;">
                     <div style="font-size: 2.5rem; color:#EF4444; margin-bottom: 0.5rem; text-align: center;">🔬</div>
-                    <h3 style="color: #EF4444; margin: 0; font-size: 1.4rem; font-weight: 800; text-transform: uppercase; text-align: center !important;">PATHOGEN DETECTED</h3>
-                    <p style="color: #FCA5A5; margin: 0.5rem 0 0 0; font-size: 1.05rem; font-weight: 700; text-align: center;">Diagnosis: {parsed_report["disease"]}</p>
+                    <h3 style="color: #EF4444; margin: 0; font-size: 1.4rem; font-weight: 800; text-transform: uppercase; text-align: center !important;">{header_text}</h3>
+                    <p style="color: #FCA5A5; margin: 0.5rem 0 0 0; font-size: 1.05rem; font-weight: 700; text-align: center;">{diag_label}: {parsed_report["disease"]}</p>
                 </div>
                 """, unsafe_allow_html=True)
                 
             # 2. Stepper Timeline
-            render_treatment_timeline(parsed_report.get("severity", "N/A"), is_healthy)
+            render_treatment_timeline(parsed_report.get("severity", "N/A"), is_healthy, lang_code)
             
             # 3. Diagnostic Metadata Card
+            card_title = "🔬 Diagnostic Overview" if lang_code == "en" else "🔬 ರೋಗನಿರ್ಣಯದ ಅವಲೋಕನ"
+            profile_label = "Crop Profile:" if lang_code == "en" else "ಬೆಳೆ ವಿವರ:"
+            model_label = "Diagnostics Model:" if lang_code == "en" else "ರೋಗನಿರ್ಣಯ ಮಾದರಿ:"
+            quality_label = "Image Quality:" if lang_code == "en" else "ಚಿತ್ರದ ಗುಣಮಟ್ಟ:"
+            conf_label = "Confidence Rate:" if lang_code == "en" else "ವಿಶ್ವಾಸಾರ್ಹತೆ ದರ:"
+            sev_label = "Severity Level:" if lang_code == "en" else "ತೀವ್ರತೆಯ ಮಟ್ಟ:"
+            
             st.markdown(f"""
             <div class="card">
-                <h4 style="margin-top: 0; color:#06B6D4;">🔬 Diagnostic Overview</h4>
+                <h4 style="margin-top: 0; color:#06B6D4;">{card_title}</h4>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; color:#E2E8F0; font-size:0.92rem;">
-                    <div>🌾 <strong>Crop Profile:</strong> {selected_crop}</div>
-                    <div>🤖 <strong>Diagnostics Model:</strong> {selected_model_display}</div>
-                    <div>⭐ <strong>Image Quality:</strong> {parsed_report["quality"]}</div>
-                    <div>🎯 <strong>Confidence Rate:</strong> {parsed_report["confidence"]}</div>
-                    <div>⚠️ <strong>Severity Level:</strong> {parsed_report["severity"]}</div>
+                    <div>🌾 <strong>{profile_label}</strong> {selected_crop}</div>
+                    <div>🤖 <strong>{model_label}</strong> {selected_model_display}</div>
+                    <div>⭐ <strong>{quality_label}</strong> {parsed_report["quality"]}</div>
+                    <div>🎯 <strong>{conf_label}</strong> {parsed_report["confidence"]}</div>
+                    <div>⚠️ <strong>{sev_label}</strong> {parsed_report["severity"]}</div>
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -1904,19 +1895,21 @@ elif st.session_state["nav_page"] == "🔬 Smart Crop Doctor":
                     conf_score = int(parsed_report["confidence"].replace('%', '').strip())
                 except Exception:
                     pass
-                st.markdown(draw_svg_gauge(conf_score, "AI Confidence Level"), unsafe_allow_html=True)
+                gauge_conf_title = "AI Confidence Level" if lang_code == "en" else "AI ವಿಶ್ವಾಸಾರ್ಹತೆ ಮಟ್ಟ"
+                st.markdown(draw_svg_gauge(conf_score, gauge_conf_title), unsafe_allow_html=True)
             with col_dial2:
                 # Severity metric
                 sev_score = 10
                 if not is_healthy:
                     sev_str = parsed_report["severity"].lower()
-                    if "early" in sev_str or "mild" in sev_str:
+                    if "early" in sev_str or "mild" in sev_str or "ಆರಂಭಿಕ" in sev_str:
                         sev_score = 35
-                    elif "moderate" in sev_str or "medium" in sev_str:
+                    elif "moderate" in sev_str or "medium" in sev_str or "ಮಧ್ಯಮ" in sev_str:
                         sev_score = 65
-                    elif "severe" in sev_str or "high" in sev_str or "critical" in sev_str:
+                    elif "severe" in sev_str or "high" in sev_str or "critical" in sev_str or "ತೀವ್ರ" in sev_str:
                         sev_score = 90
-                st.markdown(draw_svg_gauge(sev_score, "Severity Score"), unsafe_allow_html=True)
+                gauge_sev_title = "Severity Score" if lang_code == "en" else "ತೀವ್ರತೆಯ ಅಂಕ"
+                st.markdown(draw_svg_gauge(sev_score, gauge_sev_title), unsafe_allow_html=True)
                 
             # 5. Expandable details
             def render_expander(title, content):
@@ -1924,29 +1917,40 @@ elif st.session_state["nav_page"] == "🔬 Smart Crop Doctor":
                     with st.expander(title):
                         st.markdown(f"<div style='color:#E2E8F0; font-size:0.95rem; line-height:1.6;'>{content}</div>", unsafe_allow_html=True)
 
-            render_expander("🔍 Visible Symptoms", parsed_report.get("symptoms"))
-            render_expander("⚡ Immediate Actions", parsed_report.get("immediate"))
-            render_expander("💊 Treatment Suggestions", parsed_report.get("treatment"))
-            render_expander("🛡️ Prevention Methods", parsed_report.get("prevention"))
-            render_expander("📋 Monitoring Advice", parsed_report.get("monitoring"))
-            render_expander("💧 Irrigation Advice", parsed_report.get("irrigation"))
-            render_expander("🧑‍🌾 Expert Consultation Advice", parsed_report.get("expert"))
-            render_expander("⚠️ Disclaimer", parsed_report.get("disclaimer"))
+            symptoms_title = "🔍 Visible Symptoms" if lang_code == "en" else "🔍 ಕಂಡುಬಂದ ಲಕ್ಷಣಗಳು"
+            immediate_title = "⚡ Immediate Actions" if lang_code == "en" else "⚡ ತಕ್ಷಣದ ಕ್ರಮಗಳು"
+            treatment_title = "💊 Treatment Suggestions" if lang_code == "en" else "💊 ಚಿಕಿತ್ಸೆ"
+            prevention_title = "🛡️ Prevention Methods" if lang_code == "en" else "🛡️ ತಡೆಗಟ್ಟುವಿಕೆ"
+            monitoring_title = "📋 Monitoring Advice" if lang_code == "en" else "📋 ಮೇಲ್ವಿಚಾರಣೆ"
+            irrigation_title = "💧 Irrigation Advice" if lang_code == "en" else "💧 ನೀರಾವರಿ ಸಲಹೆ"
+            expert_title = "🧑‍🌾 Expert Consultation Advice" if lang_code == "en" else "🧑‍🌾 ವೃತ್ತಿಪರ ಸಹಾಯ"
+            disclaimer_title = "⚠️ Disclaimer" if lang_code == "en" else "⚠️ ಹಕ್ಕುತ್ಯಾಗ"
+
+            render_expander(symptoms_title, parsed_report.get("symptoms"))
+            render_expander(immediate_title, parsed_report.get("immediate"))
+            render_expander(treatment_title, parsed_report.get("treatment"))
+            render_expander(prevention_title, parsed_report.get("prevention"))
+            render_expander(monitoring_title, parsed_report.get("monitoring"))
+            render_expander(irrigation_title, parsed_report.get("irrigation"))
+            render_expander(expert_title, parsed_report.get("expert"))
+            render_expander(disclaimer_title, parsed_report.get("disclaimer"))
             
             # Report layout download
             st.markdown("---")
             col_dl_1, col_dl_2 = st.columns(2)
             with col_dl_1:
+                dl_txt_label = "📥 Download TXT Report" if lang_code == "en" else "📥 TXT ವರದಿಯನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ"
                 st.download_button(
-                    label="📥 Download TXT Report",
+                    label=dl_txt_label,
                     data=report_text,
                     file_name=f"crop_doctor_report_{selected_crop}.txt",
                     mime="text/plain",
                     use_container_width=True
                 )
             with col_dl_2:
+                dl_md_label = "📥 Download Markdown Report" if lang_code == "en" else "📥 ಮಾರ್ಕ್‌ಡೌನ್ ವರದಿಯನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ"
                 st.download_button(
-                    label="📥 Download Markdown Report",
+                    label=dl_md_label,
                     data=report_text,
                     file_name=f"crop_doctor_report_{selected_crop}.md",
                     mime="text/markdown",
