@@ -23,7 +23,7 @@ jobs:
       # the base branch only: it provides the policy file, never the pull request's code
       - uses: actions/checkout@v4
       # replace with wherever this repository is published
-      - uses: Pranith-g/Dmatter@master
+      - uses: Pranith-g/DMatter@master
         with:
           server: ${{ vars.DARK_MATTER_URL }}
           token: ${{ secrets.DARK_MATTER_TOKEN }}
