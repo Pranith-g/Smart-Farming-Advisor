@@ -1,0 +1,29 @@
+# .github/workflows/dark-matter.yml
+name: Dark Matter
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, review_requested]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+  pull-requests: write
+  statuses: write
+
+concurrency:
+  group: dark-matter-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  understanding:
+    runs-on: ubuntu-latest
+    steps:
+      # the base branch only: it provides the policy file, never the pull request's code
+      - uses: actions/checkout@v4
+      # replace with wherever this repository is published
+      - uses: Pranith-g/Dmatter@master
+        with:
+          server: ${{ vars.DARK_MATTER_URL }}
+          token: ${{ secrets.DARK_MATTER_TOKEN }}

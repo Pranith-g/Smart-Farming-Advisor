@@ -11,7 +11,7 @@ class CropDoctorSpecialistAgent:
         Uses the Gemini model for multimodal visual disease explanation.
         """
         self.model_name = model_name
-        self.api_key = api_key or os.environ.get("GEMINI_API_KEY")
+        self.api_key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         if self.api_key:
             genai.configure(api_key=self.api_key)
 

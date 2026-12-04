@@ -8,6 +8,12 @@ from typing import Optional
 import importlib
 import requests
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 # Ensure the root directory and src directory are in python path
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(PROJECT_ROOT)
@@ -1400,7 +1406,7 @@ with st.sidebar:
         placeholder="Leave empty to use GEMINI_API_KEY env",
         type="password"
     )
-    gemini_api_key = gemini_api_key_input if gemini_api_key_input else os.environ.get("GEMINI_API_KEY", "")
+    gemini_api_key = gemini_api_key_input if gemini_api_key_input else (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "")
     
     # Mini status grid in sidebar
     st.markdown('<div style="background-color: #111A2E; border: 1px solid rgba(6, 182, 212, 0.15); border-radius: 12px; padding: 12px; font-size: 0.8rem; line-height: 1.5; margin-top: 15px;"><div style="font-weight: 700; color: #06B6D4; margin-bottom: 8px; text-transform: uppercase; font-size: 0.75rem;">🤖 Agent Status</div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;"><div>🧠 Coord: <span style="color:#10B981;">●</span></div><div>🌤 Weather: <span style="color:#10B981;">●</span></div><div>🌾 Agro: <span style="color:#10B981;">●</span></div><div>🔬 Doctor: <span style="color:#10B981;">●</span></div><div>🛡 Sec: <span style="color:#10B981;">●</span></div><div>🗄 DB: <span style="color:#10B981;">●</span></div></div></div><div style="text-align: center; color: #94A3B8; font-size: 0.75rem; margin-top: 20px; font-weight: 600;">v5.0.0-Premium</div>', unsafe_allow_html=True)

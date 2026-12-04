@@ -3,13 +3,13 @@ import os
 import sys
 from unittest.mock import AsyncMock, MagicMock, patch
 
-# Ensure current directory and src directory are in path
-PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+# Ensure repo root and src directory are in path
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.append(PROJECT_ROOT)
 sys.path.append(os.path.join(PROJECT_ROOT, "src"))
 
-from src.agents.agents import CoordinatorAgent
-from src.security.security_agent import SecurityAgent, SecurityAgentException
+from agents.agents import CoordinatorAgent
+from security.security_agent import SecurityAgent, SecurityAgentException
 
 async def run_scenario_with_mocks(name: str, crop: str, ph: float, lat: float, lon: float, query: str, weather_response: str, crop_response: str):
     """

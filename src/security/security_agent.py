@@ -31,7 +31,7 @@ class SecurityAgent:
         Initialize the Security Agent.
         Uses the Gemini model if an API key is available for semantic injection checks.
         """
-        self.api_key = api_key or os.environ.get("GEMINI_API_KEY")
+        self.api_key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         if self.api_key:
             genai.configure(api_key=self.api_key)
             self.model = genai.GenerativeModel("gemini-2.5-flash")
